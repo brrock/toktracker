@@ -54,6 +54,7 @@ const CLIENT_ROUTES = new Set([
   "/api/v1/client-cursor-status",
   "/api/v1/client-cursor-commands/ack",
   "/api/v1/client-provider-policy",
+  "/api/v1/client-claude-cloud-claim",
 ]);
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const MAX_FILTER_VALUES = 100;
@@ -193,6 +194,10 @@ const cursorDeviceStatusSchema = z.object({
   lastError: z.string().trim().max(1024).optional(),
   lastSyncAt: z.number().int().safe().nonnegative().optional(),
   syncIntervalMs: z.number().finite().positive(),
+});
+const claudeCloudClaimSchema = z.object({
+  accountId: z.uuid(),
+  deviceId: z.string().trim().min(1).max(128),
 });
 const cursorCommandAckSchema = z.object({
   commandIds: z.array(z.string().trim().min(1).max(128)).max(100),
@@ -657,6 +662,17 @@ export const createApp = (
       lastError: status.lastError,
     });
     return context.json(store.recordCursorDeviceStatus(status));
+  });
+  app.post("/api/v1/client-claude-cloud-claim", async (context) => {
+    let body: z.infer<typeof claudeCloudClaimSchema>;
+    try {
+      body = claudeCloudClaimSchema.parse(await context.req.json());
+    } catch {
+      return context.json({ error: "Invalid Claude cloud claim" }, 400);
+    }
+    return context.json({
+      owner: store.claimClaudeCloudAccount(body.accountId, body.deviceId),
+    });
   });
   app.post("/api/v1/client-cursor-commands/ack", async (context) => {
     let body: z.infer<typeof cursorCommandAckSchema>;

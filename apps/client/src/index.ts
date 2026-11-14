@@ -35,6 +35,13 @@ import {
 } from "@toktracker/token-calc";
 import { z } from "zod";
 
+import {
+  pruneClaudeCloudCache,
+  readClaudeCloudAccount,
+  readClaudeCloudTitle,
+  syncClaudeCloudSessions,
+} from "./claude-cloud";
+
 const home = process.env.HOME ?? process.env.USERPROFILE ?? ".";
 const dataDir = process.env.TOKTRACKER_DATA_DIR ?? join(home, ".toktracker");
 await mkdir(dataDir, { recursive: true });
@@ -53,6 +60,9 @@ const UPDATE_POLICY_CHECK_INTERVAL_MS = 60 * 1000;
 const UPDATE_ATTEMPT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const PRICING_FETCH_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+// Well inside the gateway's 15 minute lease so the owner keeps its account.
+const CLAUDE_CLOUD_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+const claudeCloudRoot = join(dataDir, "claude-cloud");
 type CursorDebugDetails = Record<
   string,
   boolean | number | string | string[] | undefined
@@ -333,6 +343,20 @@ async function discover(): Promise<Source[]> {
   };
   const claude = process.env.CLAUDE_CONFIG_DIR ?? join(home, ".claude");
   await scan(join(claude, "projects"), "**/*.jsonl", "claude");
+  const cloudGlob = new Bun.Glob("*/*.jsonl");
+  try {
+    for await (const path of cloudGlob.scan({
+      absolute: true,
+      cwd: claudeCloudRoot,
+      onlyFiles: true,
+    })) {
+      add({
+        companion: path.replace(/\.jsonl$/, ".json"),
+        kind: "claude-cloud",
+        path,
+      });
+    }
+  } catch {}
   const codex = process.env.CODEX_HOME ?? join(home, ".codex");
   await scan(join(codex, "sessions"), "**/*.jsonl", "codex");
   await scan(join(codex, "archived_sessions"), "**/*.jsonl", "codex");
@@ -472,6 +496,12 @@ async function parseUnpriced(
   switch (source.kind) {
     case "claude": {
       return parseClaude(text, source.path, mtime);
+    }
+    case "claude-cloud": {
+      const title = await readClaudeCloudTitle(source.path);
+      return parseClaude(text, source.path, mtime).map((message) =>
+        title ? { ...message, sessionTitle: title } : message
+      );
     }
     case "codex": {
       return parseCodex(text, source.path, mtime);
@@ -1187,6 +1217,73 @@ const reportCursorStatus = async (): Promise<void> => {
   }
 };
 
+/** Only the device holding the gateway's lease for a Claude account syncs its cloud sessions. */
+const claimClaudeCloudAccount = async (
+  accountId: string
+): Promise<boolean | undefined> => {
+  const endpoint = process.env.TOKTRACKER_GATEWAY ?? "http://localhost:3000";
+  const headers = gatewayHeaders();
+  headers.set("content-type", "application/json");
+  try {
+    const response = await fetch(
+      `${endpoint}/api/v1/client-claude-cloud-claim`,
+      {
+        body: JSON.stringify({ accountId, deviceId }),
+        headers,
+        method: "POST",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!response.ok) {
+      await response.body?.cancel();
+      return undefined;
+    }
+    return z.object({ owner: z.boolean() }).parse(await response.json()).owner;
+  } catch {
+    return undefined;
+  }
+};
+
+const syncClaudeCloud = async (): Promise<void> => {
+  if (process.env.TOKTRACKER_CLAUDE_CLOUD === "0") {
+    await pruneClaudeCloudCache(claudeCloudRoot);
+    return;
+  }
+  if (
+    Date.now() - settingTimestamp("claude_cloud_synced_at") <
+    CLAUDE_CLOUD_SYNC_INTERVAL_MS
+  ) {
+    return;
+  }
+  setSettingTimestamp("claude_cloud_synced_at");
+  const account = await readClaudeCloudAccount(home, claudeHistoryHome());
+  if (!account) {
+    return;
+  }
+  // Without a gateway answer ownership is unknown, so leave the cache alone.
+  const owner = await claimClaudeCloudAccount(account.accountId);
+  if (owner === undefined) {
+    return;
+  }
+  // Deleted cache files become removed sources, which clears this device's
+  // copies from the gateway once another device owns the account.
+  await pruneClaudeCloudCache(
+    claudeCloudRoot,
+    owner ? account.accountId : undefined
+  );
+  if (!owner) {
+    return;
+  }
+  try {
+    await syncClaudeCloudSessions(
+      account,
+      join(claudeCloudRoot, account.accountId)
+    );
+  } catch (error) {
+    console.warn("TokTracker: Claude cloud session sync failed", error);
+  }
+};
+
 const planIsCurrent = async (plan: SyncPlan): Promise<boolean> => {
   for (const scan of plan.scans) {
     try {
@@ -1209,6 +1306,7 @@ const planIsCurrent = async (plan: SyncPlan): Promise<boolean> => {
 async function sync() {
   await applyGatewayUpdatePolicy();
   await applyProviderSettings();
+  await syncClaudeCloud();
   const plan = await changedSessions();
   await reportCursorStatus();
   const mustContactGateway =

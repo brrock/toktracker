@@ -7,7 +7,7 @@ import path from "node:path";
 
 import type { IngestRequest, UsageMessage } from "@toktracker/shared";
 
-import { Store } from "../src/store";
+import { CLAUDE_CLOUD_LEASE_TTL_MS, Store } from "../src/store";
 
 const temporaryPaths: string[] = [];
 const createStore = async (): Promise<{ dbPath: string; store: Store }> => {
@@ -87,6 +87,41 @@ describe("Store", () => {
     );
     expect(store.session(deviceASession?.id ?? "")?.deviceId).toBe("device-a");
     store.close();
+  });
+
+  test("leases a Claude account's cloud sessions to one device", async () => {
+    const { store } = await createStore();
+    const account = "11111111-1111-4111-8111-111111111111";
+    const cloudPath = `/home/a/.toktracker/claude-cloud/${account}/cse_1.jsonl`;
+    store.ingest(payload("device-a", cloudPath, "cse_1"));
+    store.ingest(
+      payload("device-a", "/home/a/.claude/projects/x.jsonl", "local")
+    );
+
+    expect(store.claimClaudeCloudAccount(account, "device-a", 0)).toBe(true);
+    expect(store.claimClaudeCloudAccount(account, "device-b", 1000)).toBe(
+      false
+    );
+    expect(store.sessions("", [], [], 20)).toHaveLength(2);
+
+    expect(
+      store.claimClaudeCloudAccount(
+        account,
+        "device-b",
+        CLAUDE_CLOUD_LEASE_TTL_MS
+      )
+    ).toBe(true);
+    // The previous owner's cloud copy is dropped; its local sessions stay.
+    expect(store.sessions("", [], [], 20).map((s) => s.sessionId)).toEqual([
+      "local",
+    ]);
+    expect(
+      store.claimClaudeCloudAccount(
+        account,
+        "device-a",
+        CLAUDE_CLOUD_LEASE_TTL_MS + 1
+      )
+    ).toBe(false);
   });
 
   test("finds sessions with fuzzy title queries", async () => {

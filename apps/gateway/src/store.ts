@@ -29,6 +29,9 @@ const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 const INGESTION_REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
+// A Claude account's cloud sessions move to another computer once its owner
+// has stopped renewing the lease for this long.
+export const CLAUDE_CLOUD_LEASE_TTL_MS = 15 * 60 * 1000;
 // Queued commands can carry Cursor session tokens; never keep them at rest
 // indefinitely for devices that stopped polling.
 const CURSOR_COMMAND_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -696,6 +699,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS ingestion_requests (device_id TEXT NOT NULL, request_id TEXT NOT NULL, received_at INTEGER NOT NULL, PRIMARY KEY(device_id,request_id));
       CREATE INDEX IF NOT EXISTS ingestion_requests_received_at ON ingestion_requests(received_at);
       CREATE TABLE IF NOT EXISTS cursor_device_status (device_id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL, status TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS claude_cloud_leases (account_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, renewed_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS cursor_device_commands (id TEXT PRIMARY KEY, device_id TEXT NOT NULL, created_at INTEGER NOT NULL, command TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS cursor_device_commands_device ON cursor_device_commands(device_id);
     `);
@@ -1273,6 +1277,53 @@ export class Store {
       }
       return removed;
     })();
+  }
+
+  /**
+   * Leases a Claude account's cloud sessions to one device so they are only
+   * counted once. A device that takes over an expired lease inherits the
+   * account: the previous owner's uploaded copies are removed.
+   */
+  claimClaudeCloudAccount(
+    accountId: string,
+    deviceId: string,
+    now = Date.now()
+  ): boolean {
+    const claimed = this.db.transaction(() => {
+      // SAFETY: bun:sqlite returns rows matching the explicitly selected columns and database schema.
+      const lease = this.db
+        .query(
+          "SELECT device_id,renewed_at FROM claude_cloud_leases WHERE account_id=?"
+        )
+        // SAFETY: bun:sqlite returns rows matching the explicitly selected columns and database schema.
+        .get(accountId) as { device_id: string; renewed_at: number } | null;
+      if (
+        lease &&
+        lease.device_id !== deviceId &&
+        now - lease.renewed_at < CLAUDE_CLOUD_LEASE_TTL_MS
+      ) {
+        return { owner: false, removed: 0 };
+      }
+      this.db
+        .query(
+          "INSERT INTO claude_cloud_leases(account_id,device_id,renewed_at) VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET device_id=excluded.device_id,renewed_at=excluded.renewed_at"
+        )
+        .run(accountId, deviceId, now);
+      if (!lease || lease.device_id === deviceId) {
+        return { owner: true, removed: 0 };
+      }
+      // Clients cache cloud sessions under <data>/claude-cloud/<account>/; `_`
+      // matches either path separator.
+      const { changes } = this.db
+        .query("DELETE FROM sessions WHERE device_id=? AND source_path LIKE ?")
+        .run(lease.device_id, `%claude-cloud_${accountId}_%`);
+      return { owner: true, removed: changes };
+    })();
+    if (claimed.removed > 0) {
+      this.dataVersion += 1;
+      this.scheduleSummaryWarmup();
+    }
+    return claimed.owner;
   }
 
   cursorDashboardOverview(): CursorDashboardOverview {
