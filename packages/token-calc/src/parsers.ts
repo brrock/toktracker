@@ -20,6 +20,10 @@ const stem = (path: string) =>
     .split(/[\\/]/)
     .pop()
     ?.replace(/\.[^.]+$/, "") || "unknown";
+// Slash commands (`/model`) and their `<command-name>` transcript wrappers are not titles.
+const COMMAND_TITLE = /^(<command-|\/[\w:-]+(\s|$))/u;
+export const isCommandTitle = (text: string): boolean =>
+  COMMAND_TITLE.test(text);
 const conversationTitle = (content: unknown): string | undefined => {
   const text =
     typeof content === "string"
@@ -31,7 +35,7 @@ const conversationTitle = (content: unknown): string | undefined => {
     return undefined;
   }
   const title = text.replaceAll(/\s+/gu, " ").trim();
-  return title ? title.slice(0, 160) : undefined;
+  return title && !isCommandTitle(title) ? title.slice(0, 160) : undefined;
 };
 
 export type SupportedClient = "claude" | "codex";

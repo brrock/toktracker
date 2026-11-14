@@ -62,6 +62,8 @@ export function normalizeWorkspace(raw?: string): NormalizedWorkspace {
   if (key.length > (unc ? 2 : 1)) {
     key = key.replace(/\/+$/, "");
   }
+  // Claude subagent worktrees (<repo>/.claude/worktrees/agent-<id>) belong to their repo.
+  key = key.replace(/\/\.claude\/worktrees\/[^/]+(?=\/|$)/, "") || "/";
   return { key, label: key.split("/").filter(Boolean).at(-1) };
 }
 

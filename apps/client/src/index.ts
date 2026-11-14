@@ -18,6 +18,7 @@ import {
   applyEstimatedPricing,
   clampCursorSyncIntervalMs,
   DEFAULT_CURSOR_SYNC_INTERVAL_MS,
+  isCommandTitle,
   listT3CodeStateSqliteFiles,
   parseClaude,
   parseCodex,
@@ -48,7 +49,7 @@ await mkdir(dataDir, { recursive: true });
 const PRICING_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Version 12 recalculates all Cursor rows at public API token prices rather
 // than using Cursor's subscription-specific CSV cost.
-const INDEX_SCHEMA_VERSION = 12;
+const INDEX_SCHEMA_VERSION = 13;
 const MAX_GATEWAY_BODY_BYTES = 16 * 1024 * 1024;
 // AES-GCM payloads are base64 encoded, so leave room for that expansion.
 const MAX_BATCH_PLAINTEXT_BYTES = 11 * 1024 * 1024;
@@ -115,7 +116,7 @@ const cleanSessionTitle = <Value>(value: Value): string | undefined => {
     return undefined;
   }
   const title = parsed.data.replaceAll(/\s+/gu, " ").trim();
-  return title ? title.slice(0, 160) : undefined;
+  return title && !isCommandTitle(title) ? title.slice(0, 160) : undefined;
 };
 
 const claudeHistoryHome = (): string =>
@@ -127,6 +128,7 @@ const sessionTitleSourcePaths = (): string[] => [
   join(codexHistoryHome(), "history.jsonl"),
   join(codexHistoryHome(), "state_5.sqlite"),
   join(codexHistoryHome(), "state_5.sqlite-wal"),
+  join(codexHistoryHome(), "session_index.jsonl"),
 ];
 const sessionTitleSourceSignature = async (): Promise<string> => {
   const parts = await Promise.all(
@@ -197,6 +199,20 @@ async function readSessionTitles(): Promise<Map<string, string>> {
         }
       }
     } catch {}
+  }
+  // Codex's own generated/renamed thread names; later rows supersede earlier ones.
+  const indexFile = Bun.file(join(codexHome, "session_index.jsonl"));
+  if (await indexFile.exists()) {
+    for (const line of (await indexFile.text()).split(/\r?\n/u)) {
+      try {
+        const row = historyRowSchema.parse(JSON.parse(line));
+        const id = optionalStringSchema.safeParse(row.id);
+        const title = cleanSessionTitle(row.thread_name);
+        if (id.success && title) {
+          titles.set(id.data, title);
+        }
+      } catch {}
+    }
   }
   return titles;
 }

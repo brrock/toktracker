@@ -151,6 +151,8 @@ export function parsePi(
   return out.map((message) => ({ ...message, sessionTitle }));
 }
 
+const OPENCODE_FREE_SUFFIX = /[-:]free$/u;
+
 function opencodeMessage(
   msg: Json,
   sessionId: string,
@@ -161,10 +163,12 @@ function opencodeMessage(
   if ((msg.role !== undefined && msg.role !== "assistant") || !msg.tokens) {
     return;
   }
-  const model = msg.modelID ?? msg.model?.id;
-  if (!model) {
+  const rawModel = msg.modelID ?? msg.model?.id;
+  if (!rawModel) {
     return;
   }
+  // Free-tier variants price as their paid model so the value of free usage shows.
+  const model = String(rawModel).replace(OPENCODE_FREE_SUFFIX, "");
   const u = msg.tokens,
     created = Number(msg.time?.created);
   if (!Number.isFinite(created)) {
@@ -236,7 +240,7 @@ export function parseOpenCodeSqlite(path: string): UsageMessage[] {
   const out: UsageMessage[] = [];
   const fingerprints = new Map<string, number>();
   const queries = [
-    `SELECT sm.id id,sm.session_id session_id,sm.data data,NULLIF(s.directory,'') workspace, s.title title FROM session_message sm LEFT JOIN session s ON s.id=sm.session_id WHERE sm.type='assistant'`,
+    `SELECT sm.id id,sm.session_id session_id,sm.data data,COALESCE(NULLIF(s.directory,''),NULLIF(v.directory,'')) workspace, COALESCE(s.title,v.title) title FROM session_message sm LEFT JOIN session s ON s.id=sm.session_id LEFT JOIN session_v2 v ON v.id=sm.session_id WHERE sm.type='assistant'`,
     `SELECT m.id id,m.session_id session_id,m.data data,NULLIF(s.directory,'') workspace,s.title title FROM message m LEFT JOIN session s ON s.id=m.session_id WHERE json_extract(m.data,'$.role')='assistant'`,
     `SELECT m.id id,m.session_id session_id,m.data data,NULL workspace,NULL title FROM message m WHERE json_extract(m.data,'$.role')='assistant'`,
   ];
