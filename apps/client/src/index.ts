@@ -203,7 +203,8 @@ async function readSessionTitles(): Promise<Map<string, string>> {
   // Codex's own generated/renamed thread names; later rows supersede earlier ones.
   const indexFile = Bun.file(join(codexHome, "session_index.jsonl"));
   if (await indexFile.exists()) {
-    for (const line of (await indexFile.text()).split(/\r?\n/u)) {
+    const index = await indexFile.text();
+    for (const line of index.split(/\r?\n/u)) {
       try {
         const row = historyRowSchema.parse(JSON.parse(line));
         const id = optionalStringSchema.safeParse(row.id);

@@ -1,4 +1,4 @@
-/* eslint-disable no-await-in-loop, unicorn/import-style */
+/* eslint-disable no-await-in-loop, promise/prefer-await-to-then, unicorn/import-style */
 // Mirrors Claude Code cloud sessions (claude.ai/code) into local JSONL files
 // shaped like Claude Code transcripts, so the normal Claude parser and file
 // fingerprinting handle them. Remote Control ("bridge") sessions run on a
@@ -118,11 +118,11 @@ const usageSchema = z.object({
 });
 type Usage = z.infer<typeof usageSchema>;
 const sessionStateSchema = z.object({
+  // The last turn result's cumulative per-model usage.
+  cumulative: z.record(z.string(), usageSchema).optional(),
   lastEventAt: z.string().optional(),
   resumeCursor: z.string().optional(),
   title: z.string().optional(),
-  // The last turn result's cumulative per-model usage.
-  cumulative: z.record(z.string(), usageSchema).optional(),
   // Assistant usage seen since the last turn result, keyed by message id.
   turn: z
     .record(z.string(), z.object({ model: z.string(), usage: usageSchema }))
@@ -137,8 +137,8 @@ const request = async <Schema extends z.ZodType>(
 ): Promise<z.infer<Schema>> => {
   const response = await fetch(url, {
     headers: {
-      authorization: `Bearer ${account.accessToken}`,
       "anthropic-version": "2023-06-01",
+      authorization: `Bearer ${account.accessToken}`,
       "x-organization-uuid": account.organizationId,
     },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -150,73 +150,99 @@ const request = async <Schema extends z.ZodType>(
   return schema.parse(await response.json());
 };
 
-const userText = (content: unknown): unknown => {
-  if (typeof content === "string") {
-    return content.slice(0, MAX_USER_TEXT);
-  }
-  if (!Array.isArray(content)) {
-    return undefined;
-  }
-  return content
-    .filter(
-      (block): block is { text: string; type: "text" } =>
-        typeof block === "object" &&
-        block !== null &&
-        "type" in block &&
-        block.type === "text" &&
-        "text" in block &&
-        typeof block.text === "string"
-    )
-    .map((block) => ({
-      text: block.text.slice(0, MAX_USER_TEXT),
-      type: "text",
-    }));
-};
+const clip = (text: string): string => text.slice(0, MAX_USER_TEXT);
+const textBlockSchema = z.object({
+  text: z.string().transform(clip),
+  type: z.literal("text"),
+});
+// User content is a string or a list of blocks; only text blocks are kept.
+const userContentSchema = z.union([
+  z.string().transform(clip),
+  z.array(z.unknown()).transform((blocks) =>
+    blocks.flatMap((block) => {
+      const parsed = textBlockSchema.safeParse(block);
+      return parsed.success ? [parsed.data] : [];
+    })
+  ),
+]);
 
-const count = (value: unknown): number =>
-  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
-const recordSchema = z.record(z.string(), z.unknown());
+// Missing, negative or non-numeric counts read as zero.
+const tokenCount = z.number().positive().catch(0);
+const apiUsageSchema = z
+  .object({
+    cache_creation_input_tokens: tokenCount,
+    cache_read_input_tokens: tokenCount,
+    input_tokens: tokenCount,
+    output_tokens: tokenCount,
+  })
+  .transform((usage): Usage => ({
+    cacheRead: usage.cache_read_input_tokens,
+    cacheWrite: usage.cache_creation_input_tokens,
+    input: usage.input_tokens,
+    output: usage.output_tokens,
+  }));
+const modelUsageSchema = z.record(
+  z.string(),
+  z
+    .object({
+      cacheCreationInputTokens: tokenCount,
+      cacheReadInputTokens: tokenCount,
+      inputTokens: tokenCount,
+      outputTokens: tokenCount,
+    })
+    .transform((usage): Usage => ({
+      cacheRead: usage.cacheReadInputTokens,
+      cacheWrite: usage.cacheCreationInputTokens,
+      input: usage.inputTokens,
+      output: usage.outputTokens,
+    }))
+);
 const assistantUsageSchema = z.object({
   id: z.string(),
   model: z.string(),
-  usage: recordSchema,
+  usage: apiUsageSchema,
+});
+const optionalString = z.string().nullable().catch(null);
+const resultSchema = z.object({
+  modelUsage: modelUsageSchema.catch({}),
+  usage: apiUsageSchema.nullable().catch(null),
+  uuid: optionalString,
 });
 type Turn = NonNullable<ClaudeCloudSessionState["turn"]>;
+type Cumulative = NonNullable<ClaudeCloudSessionState["cumulative"]>;
+type SessionEvent = z.infer<typeof eventsPageSchema>["data"][number];
+interface Corrections {
+  cumulative: Cumulative;
+  lines: string[];
+}
 
-const trackAssistant = (turn: Turn, payload: Record<string, unknown>): void => {
-  const parsed = assistantUsageSchema.safeParse(payload.message);
-  if (!parsed.success || parsed.data.model === "<synthetic>") {
+const trackAssistant = (
+  turn: Turn,
+  { id, model, usage }: z.infer<typeof assistantUsageSchema>
+): void => {
+  if (model === "<synthetic>") {
     return;
   }
-  const { id, model, usage } = parsed.data;
   const previous = turn[id]?.usage;
   turn[id] = {
     model,
     usage: {
-      cacheRead: Math.max(
-        previous?.cacheRead ?? 0,
-        count(usage.cache_read_input_tokens)
-      ),
-      cacheWrite: Math.max(
-        previous?.cacheWrite ?? 0,
-        count(usage.cache_creation_input_tokens)
-      ),
-      input: Math.max(previous?.input ?? 0, count(usage.input_tokens)),
-      output: Math.max(previous?.output ?? 0, count(usage.output_tokens)),
+      cacheRead: Math.max(previous?.cacheRead ?? 0, usage.cacheRead),
+      cacheWrite: Math.max(previous?.cacheWrite ?? 0, usage.cacheWrite),
+      input: Math.max(previous?.input ?? 0, usage.input),
+      output: Math.max(previous?.output ?? 0, usage.output),
     },
   };
 };
 
 const ZERO: Usage = { cacheRead: 0, cacheWrite: 0, input: 0, output: 0 };
 const FIELDS = ["cacheRead", "cacheWrite", "input", "output"] as const;
-const modelUsageSchema = z.record(z.string(), recordSchema);
-type Cumulative = NonNullable<ClaudeCloudSessionState["cumulative"]>;
 
 const correctionLine = (
   id: string,
   model: string,
   usage: Usage,
-  timestamp: unknown
+  timestamp?: string
 ): string | undefined =>
   FIELDS.some((field) => usage[field] > 0)
     ? JSON.stringify({
@@ -247,12 +273,12 @@ const correctionLine = (
 const turnCorrections = (
   turn: Turn,
   cumulative: Cumulative,
-  payload: Record<string, unknown>,
-  timestamp: unknown
-): string[] => {
-  const resultId = typeof payload.uuid === "string" ? payload.uuid : undefined;
+  result: z.infer<typeof resultSchema>,
+  timestamp?: string
+): Corrections => {
+  const resultId = result.uuid;
   if (!resultId) {
-    return [];
+    return { cumulative, lines: [] };
   }
   const seen = new Map<string, Usage>();
   for (const { model, usage } of Object.values(turn)) {
@@ -273,36 +299,19 @@ const turnCorrections = (
     }
     return usage;
   };
-  const parsed = modelUsageSchema.safeParse(payload.modelUsage);
-  const totals = Object.entries(parsed.success ? parsed.data : {}).map(
-    ([model, value]): [string, Usage] => [
-      model,
-      {
-        cacheRead: count(value.cacheReadInputTokens),
-        cacheWrite: count(value.cacheCreationInputTokens),
-        input: count(value.inputTokens),
-        output: count(value.outputTokens),
-      },
-    ]
-  );
+  const totals = Object.entries(result.modelUsage);
   if (totals.length === 0) {
     const model = Object.values(turn).at(-1)?.model;
-    const usage = recordSchema.safeParse(payload.usage);
-    if (!model || !usage.success) {
-      return [];
+    if (!model || !result.usage) {
+      return { cumulative, lines: [] };
     }
     const line = correctionLine(
       `${resultId}:usage`,
       model,
-      remainder(model, {
-        cacheRead: count(usage.data.cache_read_input_tokens),
-        cacheWrite: count(usage.data.cache_creation_input_tokens),
-        input: count(usage.data.input_tokens),
-        output: count(usage.data.output_tokens),
-      }),
+      remainder(model, result.usage),
       timestamp
     );
-    return line ? [line] : [];
+    return { cumulative, lines: line ? [line] : [] };
   }
   const restarted = totals.some(([model, total]) =>
     FIELDS.some((field) => total[field] < (cumulative[model]?.[field] ?? 0))
@@ -319,16 +328,12 @@ const turnCorrections = (
       lines.push(line);
     }
   }
-  for (const model of Object.keys(cumulative)) {
-    delete cumulative[model];
-  }
-  Object.assign(cumulative, Object.fromEntries(totals));
-  return lines;
+  return { cumulative: Object.fromEntries(totals), lines };
 };
 
 /** Keeps only the transcript fields the Claude parser reads. */
 const transcriptLine = (
-  payload: Record<string, unknown>
+  payload: SessionEvent["payload"]
 ): string | undefined => {
   const message = z.record(z.string(), z.unknown()).safeParse(payload.message);
   if (!message.success) {
@@ -343,10 +348,47 @@ const transcriptLine = (
   if (payload.type === "user") {
     return JSON.stringify({
       ...payload,
-      message: { ...message.data, content: userText(message.data.content) },
+      message: {
+        ...message.data,
+        content: userContentSchema.safeParse(message.data.content).data,
+      },
     });
   }
   return undefined;
+};
+
+interface Progress {
+  cumulative: Cumulative;
+  turn: Turn;
+}
+
+/** Turns a page of events into transcript lines, tracking usage in `progress`. */
+const eventLines = (progress: Progress, events: SessionEvent[]): string[] => {
+  const lines: string[] = [];
+  for (const { created_at: createdAt, payload } of events) {
+    const timestamp = optionalString.parse(payload.timestamp) ?? createdAt;
+    const assistant = assistantUsageSchema.safeParse(payload.message);
+    if (payload.type === "assistant" && assistant.success) {
+      trackAssistant(progress.turn, assistant.data);
+    }
+    if (payload.type === "result") {
+      const corrections = turnCorrections(
+        progress.turn,
+        progress.cumulative,
+        resultSchema.parse(payload),
+        timestamp
+      );
+      lines.push(...corrections.lines);
+      progress.cumulative = corrections.cumulative;
+      progress.turn = {};
+      continue;
+    }
+    const line = transcriptLine({ ...payload, timestamp });
+    if (line) {
+      lines.push(line);
+    }
+  }
+  return lines;
 };
 
 export const claudeCloudStatePath = (transcriptPath: string): string =>
@@ -362,8 +404,10 @@ const readState = async (path: string): Promise<ClaudeCloudSessionState> => {
 
 export const readClaudeCloudTitle = async (
   transcriptPath: string
-): Promise<string | undefined> =>
-  (await readState(claudeCloudStatePath(transcriptPath))).title;
+): Promise<string | undefined> => {
+  const state = await readState(claudeCloudStatePath(transcriptPath));
+  return state.title;
+};
 
 const syncSession = async (
   account: ClaudeCloudAccount,
@@ -393,8 +437,9 @@ const syncSession = async (
     await Bun.write(transcriptPath, "");
   }
   let resumeCursor = cursor;
-  const turn: Turn = cursor ? { ...state.turn } : {};
-  const cumulative: Cumulative = cursor ? { ...state.cumulative } : {};
+  const progress: Progress = cursor
+    ? { cumulative: { ...state.cumulative }, turn: { ...state.turn } }
+    : { cumulative: {}, turn: {} };
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const url = new URL(`${API}/${session.id}/events`);
     url.searchParams.set("sort_order", "asc");
@@ -403,33 +448,7 @@ const syncSession = async (
       url.searchParams.set("cursor", cursor);
     }
     const events = await request(account, url, eventsPageSchema);
-    const lines: string[] = [];
-    for (const { created_at: createdAt, payload } of events.data) {
-      if (payload.type === "assistant") {
-        trackAssistant(turn, payload);
-      }
-      if (payload.type === "result") {
-        lines.push(
-          ...turnCorrections(
-            turn,
-            cumulative,
-            payload,
-            payload.timestamp ?? createdAt
-          )
-        );
-        for (const id of Object.keys(turn)) {
-          delete turn[id];
-        }
-        continue;
-      }
-      const line = transcriptLine({
-        ...payload,
-        timestamp: payload.timestamp ?? createdAt,
-      });
-      if (line) {
-        lines.push(line);
-      }
-    }
+    const lines = eventLines(progress, events.data);
     if (lines.length > 0) {
       await appendFile(transcriptPath, `${lines.join("\n")}\n`);
     }
@@ -443,7 +462,7 @@ const syncSession = async (
   }
   await Bun.write(
     statePath,
-    JSON.stringify({ cumulative, lastEventAt, resumeCursor, title, turn })
+    JSON.stringify({ ...progress, lastEventAt, resumeCursor, title })
   );
 };
 
