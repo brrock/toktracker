@@ -418,4 +418,34 @@ describe("Store", () => {
     expect(summary.hourly[0]?.date).toBe("2025-10-19T00:00");
     store.close();
   });
+
+  test("summarizes a specific calendar year for the year range", async () => {
+    const { store } = await createStore();
+    store.ingest(
+      payload(
+        "device",
+        "/one.jsonl",
+        "one",
+        new Date(2024, 11, 31, 23).getTime()
+      )
+    );
+    store.ingest(
+      payload("device", "/two.jsonl", "two", new Date(2025, 0, 1, 1).getTime())
+    );
+    store.ingest(
+      payload(
+        "device",
+        "/three.jsonl",
+        "three",
+        new Date(2025, 11, 31, 22).getTime()
+      )
+    );
+    store.ingest(
+      payload("device", "/four.jsonl", "four", new Date(2026, 0, 1).getTime())
+    );
+    const summary = store.summary([], "year", false, "lastSeen", "2025-01-01");
+    expect(summary.totals.sessions).toBe(2);
+    expect(summary.firstSession?.sessionId).toBe("two");
+    store.close();
+  });
 });

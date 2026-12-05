@@ -239,6 +239,8 @@ export interface DashboardSummary {
   }[];
   projectDetails: Record<string, UsageDetail>;
   recentSessions: SessionSummary[];
+  /** The earliest session in range; optional for older gateways. */
+  firstSession?: SessionSummary;
 }
 
 const MAX_SESSIONS = 10_000;

@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Check,
   Download,
+  Gift,
   Laptop,
   MonitorSmartphone,
   Palette,
@@ -16,6 +17,7 @@ import { Link } from "react-router-dom";
 import { AppearanceSettings } from "@/components/dashboard/appearance-settings";
 import { ClientUpdatePanel } from "@/components/dashboard/client-update-panel";
 import { AgentLogo } from "@/components/dashboard/primitives";
+import { WrappedSettings } from "@/components/dashboard/wrapped-entry";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -35,7 +37,8 @@ export type SettingsSection =
   | "export"
   | "providers"
   | "cursor"
-  | "copilot";
+  | "copilot"
+  | "wrapped";
 interface DashboardDevice {
   createdAt: number;
   id: string;
@@ -266,6 +269,7 @@ export const SettingsNavigation = ({
         { icon: Plug, label: "Providers", value: "providers" },
         { icon: MonitorSmartphone, label: "Devices", value: "devices" },
         { icon: Download, label: "Data & export", value: "export" },
+        { icon: Gift, label: "Wrapped", value: "wrapped" },
       ] as const
     ).map((item) => (
       <button
@@ -593,6 +597,9 @@ export const SettingsPage = ({
   };
   if (section === "appearance") {
     return <AppearanceSettings />;
+  }
+  if (section === "wrapped") {
+    return <WrappedSettings data={data} />;
   }
   if (section === "general") {
     return (

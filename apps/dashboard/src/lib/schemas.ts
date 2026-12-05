@@ -69,6 +69,7 @@ export const dashboardSummarySchema: z.ZodType<DashboardSummary> = z.object({
       platform: z.string(),
     })
   ),
+  firstSession: sessionSummarySchema.optional(),
   hourly: z.array(timeSeriesPointSchema),
   modelDetails: z.record(z.string(), usageDetailSchema).optional(),
   models: z.array(usageEntrySchema),

@@ -3,6 +3,7 @@ const SETTINGS_SECTIONS = [
   "appearance",
   "devices",
   "export",
+  "wrapped",
   "providers",
   "cursor",
   "copilot",

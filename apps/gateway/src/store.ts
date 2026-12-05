@@ -1872,11 +1872,23 @@ export class Store {
       )
       // SAFETY: bun:sqlite returns rows matching the explicitly selected columns and database schema.
       .all(...deviceIds) as StoredSessionRow[];
-    const day = range === "day" ? Store.parseLocalDate(date) : undefined;
-    const rangeStart = day ? day.getTime() : Store.rangeStart(range);
-    const rangeEnd = day
-      ? new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime()
-      : Number.POSITIVE_INFINITY;
+    const selected = Store.parseLocalDate(date);
+    const day = range === "day" ? selected : undefined;
+    // A date with the year range selects that whole calendar year (Wrapped).
+    const year = range === "year" ? selected?.getFullYear() : undefined;
+    let rangeStart = Store.rangeStart(range);
+    let rangeEnd = Number.POSITIVE_INFINITY;
+    if (day) {
+      rangeStart = day.getTime();
+      rangeEnd = new Date(
+        day.getFullYear(),
+        day.getMonth(),
+        day.getDate() + 1
+      ).getTime();
+    } else if (year !== undefined) {
+      rangeStart = new Date(year, 0, 1).getTime();
+      rangeEnd = new Date(year + 1, 0, 1).getTime();
+    }
     const messages: UsageMessage[] = [
       ...this.usageForSessions(rows, deviceIds, rangeStart, rangeEnd).values(),
     ].flat();
@@ -1916,43 +1928,50 @@ export class Store {
     const agentDetails = summarizeGroups(byAgent);
     const modelDetails = summarizeGroups(byModel);
     const projectDetails = summarizeGroups(byProject);
-    const recentSessions = [...bySession]
-      .map(([id, list]) => {
-        const identity = parseSessionApiId(id);
-        if (!identity) {
-          throw new Error("Could not decode stored session identity");
-        }
-        let createdAt = Number.POSITIVE_INFINITY;
-        let lastSeen = Number.NEGATIVE_INFINITY;
-        for (const message of list) {
-          createdAt = Math.min(createdAt, message.timestamp);
-          lastSeen = Math.max(lastSeen, message.timestamp);
-        }
-        return {
-          client: list[0]?.client ?? "unknown",
-          cost: list.reduce((value, message) => value + message.cost, 0),
-          createdAt,
-          deviceId: identity.deviceId,
-          id,
-          lastSeen,
-          model: canonicalModelId(topCostModel(list) ?? "unknown"),
-          project: sessionProject(list),
-          sessionId: identity.sessionId,
-          sourcePath: identity.sourcePath,
-          title: list.find((message) => message.sessionTitle?.trim())
-            ?.sessionTitle,
-          tokens: list.reduce(
-            (value, message) => value + totalTokens(message.tokens),
-            0
-          ),
-        };
-      })
+    const sessions = [...bySession].map(([id, list]) => {
+      const identity = parseSessionApiId(id);
+      if (!identity) {
+        throw new Error("Could not decode stored session identity");
+      }
+      let createdAt = Number.POSITIVE_INFINITY;
+      let lastSeen = Number.NEGATIVE_INFINITY;
+      for (const message of list) {
+        createdAt = Math.min(createdAt, message.timestamp);
+        lastSeen = Math.max(lastSeen, message.timestamp);
+      }
+      return {
+        client: list[0]?.client ?? "unknown",
+        cost: list.reduce((value, message) => value + message.cost, 0),
+        createdAt,
+        deviceId: identity.deviceId,
+        id,
+        lastSeen,
+        model: canonicalModelId(topCostModel(list) ?? "unknown"),
+        project: sessionProject(list),
+        sessionId: identity.sessionId,
+        sourcePath: identity.sourcePath,
+        title: list.find((message) => message.sessionTitle?.trim())
+          ?.sessionTitle,
+        tokens: list.reduce(
+          (value, message) => value + totalTokens(message.tokens),
+          0
+        ),
+      };
+    });
+    let firstSession: (typeof sessions)[number] | undefined;
+    for (const session of sessions) {
+      if (!firstSession || session.createdAt < firstSession.createdAt) {
+        firstSession = session;
+      }
+    }
+    const recentSessions = sessions
       .toSorted((a, b) => b[sessionSort] - a[sessionSort])
       .slice(0, 20);
     return {
       ...core,
       agentDetails,
       devices,
+      firstSession,
       modelDetails,
       projectDetails,
       recentSessions,

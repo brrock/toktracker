@@ -3,6 +3,7 @@ import { Activity, CircleDollarSign, Cpu, Sparkles, Zap } from "lucide-react";
 
 import { CustomizableView } from "@/components/dashboard/customizable-view";
 import { SegmentedControl, Stat } from "@/components/dashboard/primitives";
+import { WrappedBanner } from "@/components/dashboard/wrapped-entry";
 import { useAppearance } from "@/components/theme-provider";
 import { greeting } from "@/lib/appearance";
 import { RANGE_OPTIONS, compact, money } from "@/lib/dashboard";
@@ -103,6 +104,7 @@ export const OverviewPage = ({
 
   return (
     <div className="animate-rise">
+      <WrappedBanner />
       <CustomizableView
         view="overview"
         data={{

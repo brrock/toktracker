@@ -50,6 +50,16 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  /* Wrapped story colors, set per brand theme below. */
+  --color-wrapped-ground: var(--w-ground);
+  --color-wrapped-ink: var(--w-ink);
+  --color-wrapped-key: var(--w-key);
+  --color-wrapped-muted: var(--w-muted);
+  --color-wrapped-chrome: var(--w-chrome);
+  --color-wrapped-on-chrome: var(--w-on-chrome);
+  --color-wrapped-track: var(--w-track);
+  --color-wrapped-control: var(--w-control);
+  --color-wrapped-rule: var(--w-rule);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -431,6 +441,636 @@
   );
 }
 
+/*
+ * Wrapped. Every theme shares one story frame: the 402x874 phone story
+ * measured in the Spotify Wrapped design study
+ * (github.com/Dhaiwat10/spotify-wrapped-design-language), scaled as a whole
+ * through container units. The TokTracker theme uses the dashboard's
+ * appearance. Brand colours and type come from each brand's own
+ * published sources: Spotify from that study, Claude from Anthropic's
+ * brand-guidelines skill, Codex from its app icon gradient, Cursor from the
+ * cursor.com/brand kit. Proprietary typefaces use the stand-ins noted.
+ */
+/* TokTracker follows the dashboard's own appearance settings. */
+[data-wrapped-theme="toktracker"] {
+  --w-ground: var(--background);
+  --w-ink: var(--foreground);
+  --w-key: var(--primary);
+  --w-key-fill: linear-gradient(
+    100deg,
+    var(--foreground) 10%,
+    var(--primary) 90%
+  );
+  --w-key-fill-color: transparent;
+  --w-muted: var(--muted-foreground);
+  --w-chrome: var(--foreground);
+  --w-on-chrome: var(--background);
+  --w-track: var(--border);
+  --w-control: color-mix(in oklch, var(--muted) 85%, transparent);
+  --w-rule: var(--border);
+  --w-font-display: var(--font-heading);
+  --w-font-body: var(--font-sans);
+  --w-font-label: var(--font-mono);
+  --w-card-bg: linear-gradient(
+    135deg,
+    oklch(0.78 var(--accent-c) calc(var(--accent-h) + 25)),
+    var(--primary) 55%,
+    oklch(0.5 var(--accent-c) calc(var(--accent-h) - 25))
+  );
+  --w-card-ink: var(--primary-foreground);
+  --w-display-weight: 600;
+  --w-display-tracking: var(--heading-tracking);
+  --w-light-weight: 400;
+  --w-light-tracking: 0;
+  --w-art:
+    radial-gradient(
+      90% 40% at 85% -5%,
+      color-mix(in oklch, var(--chart-1) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      70% 35% at 10% 105%,
+      color-mix(in oklch, var(--chart-2) 16%, transparent),
+      transparent 70%
+    );
+}
+
+[data-wrapped-theme="spotify"] {
+  --w-ground: #1c1c1c;
+  --w-ink: var(--w-key);
+  --w-muted: rgb(255 255 255 / 62%);
+  --w-chrome: #fff;
+  --w-on-chrome: #1c1c1c;
+  --w-track: rgb(255 255 255 / 15%);
+  --w-control: rgb(28 28 28 / 65%);
+  --w-rule: var(--w-key);
+  /* Archivo and Figtree stand in for Spotify Mix, per the study. */
+  --w-font-display: "Archivo Variable", "Arial Black", sans-serif;
+  --w-font-body: "Figtree Variable", system-ui, sans-serif;
+  --w-display-weight: 900;
+  --w-display-stretch: 125%;
+  --w-hero-stretch: 90%;
+  --w-display-tracking: -0.01em;
+  --w-light-weight: 450;
+  --w-light-tracking: 0.05em;
+  --w-condensed-stretch: 62%;
+  --w-art-blur: 2cqw;
+  --w-share-radius: 0;
+  /* Trading card gradient, gold arch to teal foot. */
+  --w-card-bg:
+    radial-gradient(70% 40% at 0% 0%, #e9c572, transparent 70%),
+    radial-gradient(60% 35% at 100% 0%, #d0e5d1, transparent 70%),
+    radial-gradient(80% 30% at 50% 28%, #89b6ed, transparent 75%),
+    radial-gradient(60% 30% at 100% 100%, #5e9281, transparent 75%),
+    linear-gradient(180deg, #646fbd 30%, #362286 55%, #5b48c3 80%);
+  --w-card-ink: #ddfae8;
+  --w-foil: linear-gradient(
+    150deg,
+    #e0e7e7,
+    #b0f8ee 22%,
+    #78c1ca 40%,
+    #d0c7d3 60%,
+    #c578c8 80%,
+    #e0e7e7
+  );
+  --w-foil-ink: #080808;
+}
+/* One key colour per chapter, with its eight-stop field-art ramp. */
+[data-wrapped-theme="spotify"][data-key="1"] {
+  --w-key: #968ef1;
+  --w-ramp-1: #2b234b;
+  --w-ramp-2: #5138c7;
+  --w-ramp-3: #6a82df;
+  --w-ramp-4: #6ba584;
+  --w-ramp-5: #568320;
+  --w-ramp-6: #6f9b41;
+  --w-ramp-7: #bdefe8;
+  --w-ramp-8: #e3c976;
+}
+[data-wrapped-theme="spotify"][data-key="2"] {
+  --w-key: #eb7d81;
+  --w-ramp-1: #4f262a;
+  --w-ramp-2: #a03936;
+  --w-ramp-3: #b76038;
+  --w-ramp-4: #849b3d;
+  --w-ramp-5: #3ad457;
+  --w-ramp-6: #2eaf9b;
+  --w-ramp-7: #4891ee;
+  --w-ramp-8: #a9fffa;
+}
+[data-wrapped-theme="spotify"][data-key="3"] {
+  --w-key: #c9f56c;
+  --w-ramp-1: #2c4423;
+  --w-ramp-2: #4e792a;
+  --w-ramp-3: #856a3d;
+  --w-ramp-4: #c34d5f;
+  --w-ramp-5: #a85597;
+  --w-ramp-6: #7e69f0;
+  --w-ramp-7: #a1bcf8;
+  --w-ramp-8: #b5e4fb;
+}
+/* Field art: colour lives at the edges, the middle third stays ground. */
+[data-wrapped-theme="spotify"][data-art="arcs"] {
+  --w-art:
+    radial-gradient(
+      130% 30% at 50% 0%,
+      var(--w-ramp-8),
+      var(--w-ramp-7) 12%,
+      var(--w-ramp-6) 24%,
+      var(--w-ramp-5) 36%,
+      var(--w-ramp-4) 48%,
+      var(--w-ramp-3) 60%,
+      var(--w-ramp-2) 74%,
+      var(--w-ramp-1) 88%,
+      transparent
+    ),
+    radial-gradient(
+      130% 30% at 50% 100%,
+      var(--w-ramp-8),
+      var(--w-ramp-7) 12%,
+      var(--w-ramp-6) 24%,
+      var(--w-ramp-5) 36%,
+      var(--w-ramp-4) 48%,
+      var(--w-ramp-3) 60%,
+      var(--w-ramp-2) 74%,
+      var(--w-ramp-1) 88%,
+      transparent
+    );
+}
+[data-wrapped-theme="spotify"][data-art="rings"] {
+  --w-art:
+    radial-gradient(
+      circle at 50% -30%,
+      transparent 40%,
+      var(--w-ramp-1) 43%,
+      var(--w-ramp-3) 46%,
+      var(--w-ramp-6) 49%,
+      var(--w-ramp-8) 51%,
+      var(--w-ramp-6) 53%,
+      var(--w-ramp-3) 56%,
+      var(--w-ramp-1) 59%,
+      transparent 62%
+    ),
+    radial-gradient(
+      circle at 100% 100%,
+      var(--w-ramp-8),
+      var(--w-ramp-6) 8%,
+      var(--w-ramp-4) 16%,
+      var(--w-ramp-2) 24%,
+      var(--w-ramp-1) 30%,
+      transparent 36%
+    );
+}
+[data-wrapped-theme="spotify"][data-art="blobs"] {
+  --w-art:
+    radial-gradient(
+      55% 24% at 8% 10%,
+      var(--w-ramp-8),
+      var(--w-ramp-6) 22%,
+      var(--w-ramp-4) 42%,
+      var(--w-ramp-2) 62%,
+      var(--w-ramp-1) 80%,
+      transparent
+    ),
+    radial-gradient(
+      55% 24% at 92% 90%,
+      var(--w-ramp-8),
+      var(--w-ramp-6) 22%,
+      var(--w-ramp-4) 42%,
+      var(--w-ramp-2) 62%,
+      var(--w-ramp-1) 80%,
+      transparent
+    );
+}
+[data-wrapped-theme="spotify"][data-key="1"] {
+  --w-count-glow: rgb(90 75 230 / 45%);
+}
+[data-wrapped-theme="spotify"][data-key="2"] {
+  --w-count-glow: rgb(235 90 100 / 35%);
+}
+[data-wrapped-theme="spotify"][data-key="3"] {
+  --w-count-glow: rgb(180 245 42 / 28%);
+}
+/* Behind the trading cards: a low violet bloom. */
+[data-wrapped-theme="spotify"][data-art="glow"] {
+  --w-art: radial-gradient(
+    90% 55% at 50% 62%,
+    color-mix(in srgb, var(--w-ramp-2) 55%, transparent),
+    transparent 75%
+  );
+}
+/* The time machine: streaks from the vanishing point. */
+[data-wrapped-theme="spotify"][data-art="warp"] {
+  --w-art:
+    radial-gradient(circle at 50% 51%, var(--w-ground) 12%, transparent 45%),
+    repeating-conic-gradient(
+      from 3deg at 50% 51%,
+      transparent 0deg 11deg,
+      var(--w-ramp-3) 11.6deg,
+      var(--w-ramp-7) 12deg,
+      transparent 12.6deg 23deg
+    );
+}
+/* The tokens count climbs through the praise tiers. */
+[data-wrapped-theme="spotify"] [data-tier="1"] {
+  --w-key: #abfaf2;
+}
+[data-wrapped-theme="spotify"] [data-tier="2"] {
+  --w-key: #4fc9c3;
+}
+[data-wrapped-theme="spotify"] [data-tier="3"] {
+  --w-key: #968ef1;
+}
+[data-wrapped-theme="spotify"] [data-tier="4"] {
+  --w-key: #c9f56c;
+}
+
+[data-wrapped-theme="claude"] {
+  --w-ground: #faf9f5;
+  --w-ink: #141413;
+  --w-muted: color-mix(in srgb, #141413 64%, #faf9f5);
+  --w-chrome: #141413;
+  --w-on-chrome: #faf9f5;
+  --w-track: #e8e6dc;
+  --w-control: #e8e6dc;
+  --w-rule: #e8e6dc;
+  --w-font-display: "Poppins", Arial, sans-serif;
+  --w-font-body: "Lora Variable", Georgia, serif;
+  --w-display-weight: 600;
+  --w-display-tracking: -0.02em;
+  --w-light-weight: 400;
+  --w-light-tracking: 0;
+  --w-card-bg: #d97757;
+  --w-card-ink: #faf9f5;
+  --w-art: radial-gradient(
+    60% 30% at 100% 100%,
+    color-mix(in srgb, var(--w-key) 16%, transparent),
+    transparent 70%
+  );
+}
+[data-wrapped-theme="claude"][data-key="1"] {
+  --w-key: #d97757;
+}
+[data-wrapped-theme="claude"][data-key="2"] {
+  --w-key: #6a9bcc;
+}
+[data-wrapped-theme="claude"][data-key="3"] {
+  --w-key: #788c5d;
+}
+
+[data-wrapped-theme="codex"] {
+  --w-ground: #000;
+  --w-ink: #fff;
+  --w-muted: rgb(255 255 255 / 62%);
+  --w-chrome: #fff;
+  --w-on-chrome: #000;
+  --w-track: rgb(255 255 255 / 18%);
+  --w-control: rgb(255 255 255 / 10%);
+  --w-rule: rgb(255 255 255 / 14%);
+  --w-key: #b1a7ff;
+  --w-key-fill: linear-gradient(180deg, #b1a7ff, #7a9dff 50%, #3941ff);
+  --w-key-fill-color: transparent;
+  /* Inter stands in for OpenAI Sans; the mono echoes the >_ in the icon. */
+  --w-font-display: "Inter Variable", system-ui, sans-serif;
+  --w-font-body: "Inter Variable", system-ui, sans-serif;
+  --w-font-label: "JetBrains Mono Variable", ui-monospace, monospace;
+  --w-card-bg: linear-gradient(160deg, #b1a7ff, #7a9dff 50%, #3941ff);
+  --w-card-ink: #fff;
+  --w-display-weight: 600;
+  --w-display-tracking: -0.03em;
+  --w-light-weight: 400;
+  --w-light-tracking: 0;
+  --w-art:
+    radial-gradient(90% 40% at 50% 112%, rgb(57 65 255 / 55%), transparent),
+    radial-gradient(70% 30% at 15% 100%, rgb(177 167 255 / 30%), transparent);
+}
+
+[data-wrapped-theme="cursor"] {
+  --w-ground: #14120b;
+  --w-ink: #edecec;
+  --w-muted: color-mix(in srgb, #edecec 60%, #14120b);
+  --w-chrome: #edecec;
+  --w-on-chrome: #14120b;
+  --w-track: rgb(237 236 236 / 16%);
+  --w-control: rgb(237 236 236 / 8%);
+  --w-rule: rgb(237 236 236 / 14%);
+  --w-key: #edecec;
+  /* Geist stands in for Cursor's own typeface. */
+  --w-font-display: "Geist Variable", system-ui, sans-serif;
+  --w-font-body: "Geist Variable", system-ui, sans-serif;
+  --w-font-label: "Geist Mono Variable", ui-monospace, monospace;
+  /* The greys of the 2.5D cube. */
+  --w-card-bg: linear-gradient(160deg, #72716d, #55544f 40%, #43413c);
+  --w-card-ink: #fff;
+  --w-display-weight: 500;
+  --w-display-tracking: -0.035em;
+  --w-light-weight: 400;
+  --w-light-tracking: 0;
+}
+
+/* The phone-sized story, letterboxed to fit any screen. */
+@utility wrapped-frame {
+  container-type: size;
+  aspect-ratio: 402 / 874;
+  width: min(100vw, 100dvh * 402 / 874);
+  background: var(--w-ground);
+  color: var(--w-ink);
+  font-family: var(--w-font-body);
+  @media (min-width: 640px) {
+    width: min(100vw - 2rem, (100dvh - 3rem) * 402 / 874);
+    border-radius: var(--radius-2xl);
+  }
+}
+@utility wrapped-art {
+  background: var(--w-art, none);
+  filter: blur(var(--w-art-blur, 0));
+  animation: wrapped-breathe 3.8s ease-in-out infinite alternate;
+}
+/* Monochrome film grain, re-rolled 12 times a second (Spotify only). */
+@utility wrapped-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  opacity: 0.22;
+  animation: wrapped-grain 1s steps(12) infinite;
+}
+@utility wrapped-pad {
+  padding-inline: 6cqw;
+}
+@utility wrapped-display {
+  font-family: var(--w-font-display);
+  font-weight: var(--w-display-weight);
+  font-stretch: var(--w-display-stretch, 100%);
+  letter-spacing: var(--w-display-tracking);
+  text-wrap: balance;
+}
+@utility wrapped-light {
+  font-weight: var(--w-light-weight);
+  letter-spacing: var(--w-light-tracking);
+}
+@utility wrapped-heavy {
+  font-weight: var(--w-display-weight);
+  letter-spacing: var(--w-display-tracking);
+}
+@utility wrapped-carousel {
+  padding-inline: 15cqw;
+  scrollbar-width: none;
+}
+@utility wrapped-label {
+  font-family: var(--w-font-label, var(--w-font-body));
+}
+/* Type scale from the study, in 402pt frame units. */
+@utility wrapped-hero {
+  font-size: 40cqw;
+  line-height: 0.92;
+  font-stretch: var(--w-hero-stretch, var(--w-display-stretch, 100%));
+}
+@utility wrapped-stat {
+  font-size: 20.4cqw;
+  line-height: 1.07;
+  font-stretch: var(--w-hero-stretch, var(--w-display-stretch, 100%));
+}
+@utility wrapped-year {
+  font-size: 12.4cqw;
+  line-height: 1.12;
+}
+@utility wrapped-date {
+  font-size: 8cqw;
+  line-height: 1.19;
+}
+@utility wrapped-row {
+  font-size: 5.6cqw;
+  line-height: 1.2;
+}
+@utility wrapped-headline {
+  font-size: 6cqw;
+  line-height: 1.21;
+}
+@utility wrapped-body {
+  max-width: 32ch;
+  font-size: 4cqw;
+  line-height: 1.375;
+}
+@utility wrapped-caption {
+  font-size: 3cqw;
+  line-height: 1.27;
+}
+/* Data in the key colour, or the key gradient where a brand has one. */
+@utility wrapped-key {
+  color: var(--w-key);
+  background-image: var(--w-key-fill, none);
+  background-clip: text;
+  -webkit-text-fill-color: var(--w-key-fill-color, currentColor);
+}
+@utility wrapped-bar {
+  height: var(--bar-size);
+  background: var(--w-key-fill, var(--w-key));
+}
+@utility wrapped-meter {
+  width: var(--bar-size);
+}
+/* Text fades and rises once, then holds still. */
+@utility wrapped-rise {
+  animation: wrapped-rise 650ms cubic-bezier(0.3, 0.95, 0.85, 1) both;
+  animation-delay: calc(var(--stagger-index, 0) * 100ms);
+}
+/* Covers and cards pop in from half size. */
+@utility wrapped-zoom {
+  display: inline-block;
+  animation: wrapped-zoom 620ms cubic-bezier(0.3, 0.95, 0.85, 1) both;
+  animation-delay: calc(var(--stagger-index, 0) * 100ms);
+}
+@utility wrapped-fade {
+  animation: wrapped-fade 770ms linear 800ms both;
+}
+@utility wrapped-timer {
+  transform-origin: left;
+  animation: grow-right var(--slide-duration) linear both;
+}
+
+/* Brand marks: Cursor's 2.5D cube from cursor.com/brand, the Codex app icon. */
+@utility wrapped-logo-cursor {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 466.73 533.32'%3E%3Cpath fill='%2372716d' d='M233.37,266.66l231.16,133.46c-1.42,2.46-3.48,4.56-6.03,6.03l-216.06,124.74c-5.61,3.24-12.53,3.24-18.14,0L8.24,406.15c-2.55-1.47-4.61-3.57-6.03-6.03l231.16-133.46h0Z'/%3E%3Cpath fill='%2355544f' d='M233.37,0v266.66L2.21,400.12c-1.42-2.46-2.21-5.3-2.21-8.24v-250.44c0-5.89,3.14-11.32,8.24-14.27L224.29,2.43c2.81-1.62,5.94-2.43,9.07-2.43h.01Z'/%3E%3Cpath fill='%2343413c' d='M464.52,133.2c-1.42-2.46-3.48-4.56-6.03-6.03L242.43,2.43c-2.8-1.62-5.93-2.43-9.06-2.43v266.66l231.16,133.46c1.42-2.46,2.21-5.3,2.21-8.24v-250.44c0-2.95-.78-5.77-2.21-8.24h-.01Z'/%3E%3Cpath fill='%23d6d5d2' d='M448.35,142.54c1.31,2.26,1.49,5.16,0,7.74l-209.83,363.42c-1.41,2.46-5.16,1.45-5.16-1.38v-239.48c0-1.91-.51-3.75-1.44-5.36l216.42-124.95h.01Z'/%3E%3Cpath fill='%23fff' d='M448.35,142.54l-216.42,124.95c-.92-1.6-2.26-2.96-3.92-3.92L20.62,143.83c-2.46-1.41-1.45-5.16,1.38-5.16h419.65c2.98,0,5.4,1.61,6.7,3.87Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@utility wrapped-logo-codex {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='12' x2='12' y1='3' y2='21'%3E%3Cstop stop-color='%23B1A7FF'/%3E%3Cstop offset='.5' stop-color='%237A9DFF'/%3E%3Cstop offset='1' stop-color='%233941FF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='%23fff' d='M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z'/%3E%3Cpath fill='url(%23g)' d='M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+/* Controls scale with the frame. */
+@utility wrapped-control {
+  width: 10cqw;
+  height: 10cqw;
+}
+@utility wrapped-chip {
+  font-size: 3cqw;
+  line-height: 1;
+  padding: 1.8cqw 2.4cqw;
+}
+@utility wrapped-logo {
+  width: 22cqw;
+  height: 22cqw;
+}
+/* Trading card: 5:7 with one arched corner, top-left on the front. */
+@utility wrapped-card {
+  width: 72cqw;
+  aspect-ratio: 5 / 7;
+  border-radius: 30cqw 3cqw 3cqw;
+  background: var(--w-card-bg);
+  color: var(--w-card-ink);
+  box-shadow: 4px 4px 6px rgb(0 0 0 / 35%);
+}
+@utility wrapped-card-back {
+  border-radius: 3cqw 30cqw 3cqw 3cqw;
+}
+@utility wrapped-share-card {
+  width: 70cqw;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--w-share-radius, var(--radius-xl));
+  background: var(--w-card-bg);
+  color: var(--w-card-ink);
+}
+@utility wrapped-card-name {
+  font-family: var(--w-font-display);
+  font-size: 12cqw;
+  font-weight: 800;
+  font-stretch: var(--w-condensed-stretch, 100%);
+  line-height: 1;
+  letter-spacing: var(--w-display-tracking);
+}
+@utility wrapped-caps {
+  font-size: 2.7cqw;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+@utility wrapped-tile {
+  width: 17cqw;
+  height: 17cqw;
+}
+/* Sealed card pack: foil where the brand has one, else the card colour. */
+@utility wrapped-pack {
+  width: 62cqw;
+  aspect-ratio: 5 / 7.4;
+  background: var(--w-foil, var(--w-card-bg));
+  color: var(--w-foil-ink, var(--w-card-ink));
+  box-shadow: 4px 4px 6px rgb(0 0 0 / 35%);
+}
+@utility wrapped-pack-title {
+  font-family: var(--w-font-display);
+  font-size: 15cqw;
+  font-weight: 800;
+  font-stretch: var(--w-condensed-stretch, 100%);
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+}
+@utility wrapped-spine {
+  font-family: var(--w-font-display);
+  font-size: 5.6cqw;
+  font-weight: 800;
+  font-stretch: var(--w-condensed-stretch, 100%);
+  letter-spacing: 0;
+  line-height: 1;
+}
+@utility wrapped-vertical {
+  writing-mode: vertical-rl;
+}
+@utility wrapped-avatar {
+  width: 30cqw;
+  height: 30cqw;
+}
+@utility wrapped-cover {
+  width: 56cqw;
+  height: 56cqw;
+}
+/* Ranked thumbnails step down in size, one rank at a time. */
+@utility wrapped-thumb {
+  width: calc(17cqw - var(--rank, 0) * 1.5cqw);
+  height: calc(17cqw - var(--rank, 0) * 1.5cqw);
+}
+/* Long counts shrink to fit the frame instead of wrapping. */
+@utility wrapped-stat-fit {
+  font-size: min(20.4cqw, 150cqw / var(--stat-chars, 1));
+  line-height: 1.07;
+  font-stretch: var(--w-hero-stretch, var(--w-display-stretch, 100%));
+}
+@utility wrapped-glow {
+  text-shadow: 0 0 7cqw var(--w-count-glow, transparent);
+}
+@utility wrapped-push-up {
+  animation: wrapped-push 380ms cubic-bezier(0.24, 0.55, 0.37, 1) both;
+}
+@utility wrapped-push-down {
+  --push-from: -100%;
+  animation: wrapped-push 380ms cubic-bezier(0.24, 0.55, 0.37, 1) both;
+}
+@utility wrapped-eq {
+  transform-origin: bottom;
+  animation: wrapped-eq 0.8s linear infinite alternate;
+  animation-delay: calc(var(--stagger-index, 0) * -267ms);
+}
+/* Story pages centre a block on the middle of the frame. */
+@utility wrapped-stack {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6.7cqw;
+  padding-inline: 6cqw;
+  text-align: center;
+}
+@utility wrapped-chart {
+  height: 48cqw;
+}
+
+@keyframes wrapped-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12cqw);
+  }
+}
+@keyframes wrapped-push {
+  from {
+    transform: translateY(var(--push-from, 100%));
+  }
+}
+@keyframes wrapped-eq {
+  0% {
+    transform: scaleY(0.3);
+  }
+  35% {
+    transform: scaleY(1);
+  }
+  70% {
+    transform: scaleY(0.55);
+  }
+  100% {
+    transform: scaleY(0.85);
+  }
+}
+@keyframes wrapped-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes wrapped-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wrapped-breathe {
+  from {
+    opacity: 0.72;
+  }
+}
+@keyframes wrapped-grain {
+  to {
+    background-position: 160px 80px;
+  }
+}
+
 @keyframes shimmer {
   from {
     background-position: 100% 0;
@@ -539,7 +1179,15 @@
   .animate-grow-up,
   .animate-grow-right,
   .animate-pulse-ring,
-  .skeleton {
+  .skeleton,
+  .wrapped-art,
+  .wrapped-grain,
+  .wrapped-rise,
+  .wrapped-fade,
+  .wrapped-push-up,
+  .wrapped-push-down,
+  .wrapped-zoom,
+  .wrapped-eq {
     animation: none;
   }
 }

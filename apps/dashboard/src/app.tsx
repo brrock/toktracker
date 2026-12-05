@@ -79,6 +79,10 @@ const SessionPage = lazy(async () => {
   const module = await import("@/pages/sessions-page");
   return { default: module.SessionPage };
 });
+const WrappedPage = lazy(async () => {
+  const module = await import("@/pages/wrapped-page");
+  return { default: module.WrappedPage };
+});
 const SessionsPage = lazy(async () => {
   const module = await import("@/pages/sessions-page");
   return { default: module.SessionsPage };
@@ -397,6 +401,14 @@ const App = () => {
         <Route
           path="/sessions/:sessionId"
           element={<SessionPage data={data} deviceParam={deviceParam} />}
+        />
+        <Route
+          path="/wrapped/:year"
+          element={<WrappedPage allDaily={data.daily} />}
+        />
+        <Route
+          path="/wrapped"
+          element={<Navigate to="/settings/wrapped" replace />}
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
