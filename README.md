@@ -68,6 +68,7 @@ For prereleases, add `--nightly` on macOS/Linux or `-Nightly` in PowerShell.
 | OpenCode       | Legacy JSON and SQLite v1/v2                              |
 | OpenClaw       | Agent JSONL transcripts                                   |
 | Hermes Agent   | SQLite                                                    |
+| Antigravity    | CLI and IDE SQLite, including T3 Code's provider homes    |
 | GitHub Copilot | OTEL/CLI JSONL, Desktop SQLite, and VS Code chat sessions |
 
 TokTracker scans these local agent-data locations. Cursor usage is the exception: the client reads the signed-in Cursor desktop session and exports usage CSV from Cursor's API for every saved account. It does not inspect your editor in real time.

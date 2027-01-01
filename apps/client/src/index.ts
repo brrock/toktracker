@@ -25,6 +25,7 @@ import {
   parseCopilotDesktopSqlite,
   parseCopilotOtel,
   parseCopilotVsCode,
+  parseAntigravitySqlite,
   parseHermesSqlite,
   parseLiteLlmCatalog,
   parseModelsDevCatalog,
@@ -386,6 +387,20 @@ async function discover(): Promise<Source[]> {
   const hermes = process.env.HERMES_HOME ?? join(home, ".hermes");
   await scan(hermes, "state.db", "hermes");
   await scan(join(hermes, "profiles"), "*/state.db", "hermes");
+  const gemini = process.env.GEMINI_CLI_HOME ?? join(home, ".gemini");
+  await scan(
+    gemini,
+    "antigravity{,-cli,-ide,-insiders}/conversations/*.db",
+    "antigravity"
+  );
+  await scan(
+    join(
+      process.env.T3CODE_HOME ?? join(home, ".t3"),
+      "userdata/providers/antigravity"
+    ),
+    "*/antigravity-acp/conversations/*.db",
+    "antigravity"
+  );
   const copilot = join(home, ".copilot");
   if (copilotIngestPolicy.enabled && copilotIngestPolicy.importOtel) {
     await scan(join(copilot, "otel"), "**/*.jsonl", "copilot-otel");
@@ -491,6 +506,9 @@ async function parseUnpriced(
   if (source.kind === "hermes") {
     return parseHermesSqlite(source.path);
   }
+  if (source.kind === "antigravity") {
+    return parseAntigravitySqlite(source.path, mtime);
+  }
   if (source.kind === "copilot-desktop") {
     const events: Record<string, string> = {};
     const glob = new Bun.Glob("*/events.jsonl");
@@ -572,6 +590,7 @@ interface SyncPlan {
   scans: ScanState[];
 }
 const sqliteKinds = new Set([
+  "antigravity",
   "opencode-sqlite",
   "hermes",
   "copilot-desktop",
