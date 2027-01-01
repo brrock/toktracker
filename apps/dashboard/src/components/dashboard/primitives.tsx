@@ -4,6 +4,7 @@ import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 const AGENT_LOGOS = {
+  antigravity: "/agent-logos/client-antigravity.png",
   claude: "/agent-logos/client-claude.jpg",
   codex: "/agent-logos/client-openai.jpg",
   copilot: "/agent-logos/client-copilot.jpg",

@@ -50,6 +50,7 @@ const FEATURED_AGENTS = [
   "opencode",
   "pi",
   "hermes",
+  "antigravity",
 ];
 
 type Devices = DashboardSummary["devices"];
