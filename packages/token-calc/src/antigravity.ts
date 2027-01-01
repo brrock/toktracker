@@ -1,5 +1,5 @@
 // Ported from tokscale's antigravity_cli.rs (MIT, Junho Yeo), which documents the protobuf field numbers.
-import { Database } from "bun:sqlite";
+import { constants, Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -109,7 +109,8 @@ const responseModel = (generation: ProtoFields): string => {
 const openReadonly = (file: string): Database =>
   new Database(
     existsSync(`${file}-wal`) ? file : `${pathToFileURL(file)}?immutable=1`,
-    { readonly: true }
+    // Linux builds of SQLite only parse file: URLs when asked to.
+    constants.SQLITE_OPEN_READONLY + constants.SQLITE_OPEN_URI
   );
 
 const readTitle = (file: string, sessionId: string): string | undefined => {
